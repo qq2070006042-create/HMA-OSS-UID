@@ -4,10 +4,10 @@ import android.content.ComponentName
 import android.os.Binder
 import com.v7878.unsafe.invoke.EmulatedStackFrame
 import icu.nullptr.hidemyapplist.common.Constants
-import org.frknkrc44.hma_oss.zygote.service.ReturnValue
+import org.frknkrc44.hma_oss.zygote.service.HookData
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logI
-import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getPackagesForUidLocal
+import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.DEVICE_POLICY_MANAGER_CLASS
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.DP_OWNERS_CLASS
 import java.util.concurrent.atomic.AtomicReference
@@ -22,19 +22,32 @@ class DpmHook : IFrameworkHook {
         hooker.apply {
             hookAfter(
                 DEVICE_POLICY_MANAGER_CLASS,
+                "isAdminActive",
+            ) { methodName, frame, hookData ->
+                val result = frame.getArgument(1) as? ComponentName ?: return@hookAfter
+
+                applyDPMPackageHiding(
+                    methodName,
+                    hookData,
+                    false,
+                ) { result.packageName }
+            }
+
+            hookAfter(
+                DEVICE_POLICY_MANAGER_CLASS,
                 "getActiveAdmins",
-            ) { methodName, _, returnValue ->
+            ) { methodName, _, hookData ->
                 val callingUid = Binder.getCallingUid()
                 if (callingUid == Constants.UID_SYSTEM) return@hookAfter
 
                 logD(TAG) { "@$methodName: query received from $callingUid" }
 
-                val result = returnValue.result as? List<ComponentName> ?: return@hookAfter
+                val result = hookData.result as? List<ComponentName> ?: return@hookAfter
 
                 val caller = dataHolder.findCallerByUid(callingUid)
-                    ?: getPackagesForUidLocal(pms, callingUid).firstOrNull {
-                    service.isHookEnabled(it)
-                } ?: return@hookAfter
+                    ?: getPackagesForUidLocal(callingUid).firstOrNull {
+                        service.isHookEnabled(it)
+                    } ?: return@hookAfter
 
                 val filtered = result.filter { !service.shouldHide(caller, it.packageName) }
 
@@ -43,7 +56,7 @@ class DpmHook : IFrameworkHook {
                     logD(TAG) { "@$methodName: $amount entries filtered for $callingUid ($caller)" }
                     val last = lastDPMApp.getAndSet(caller)
                     if (last != caller) logI(TAG) { "@$methodName: query from $caller" }
-                    returnValue.result = filtered
+                    hookData.result = filtered.ifEmpty { null }
                     (result - filtered.toSet()).forEach {
                         dataHolder.putShouldHideUidCache(callingUid, caller, it.packageName)
                     }
@@ -80,24 +93,25 @@ class DpmHook : IFrameworkHook {
     private fun applyOwnerPackageHiding(
         methodName: String,
         @Suppress("unused") frame: EmulatedStackFrame,
-        returnValue: ReturnValue,
+        hookData: HookData,
     ) = applyDPMPackageHiding(
         methodName,
-        returnValue
-    ) { returnValue.result as? String }
+        hookData
+    ) { hookData.result as? String }
 
     private fun applyOwnerComponentHiding(
         methodName: String,
         @Suppress("unused") frame: EmulatedStackFrame,
-        returnValue: ReturnValue,
+        hookData: HookData,
     ) = applyDPMPackageHiding(
         methodName,
-        returnValue
-    ) { (returnValue.result as? ComponentName)?.packageName }
+        hookData
+    ) { (hookData.result as? ComponentName)?.packageName }
 
     private inline fun applyDPMPackageHiding(
         methodName: String,
-        returnValue: ReturnValue,
+        hookData: HookData,
+        valueForHiding: Any? = null,
         getTargetApp: () -> String?,
     )  {
         val callingUid = Binder.getCallingUid()
@@ -108,13 +122,13 @@ class DpmHook : IFrameworkHook {
         val targetApp = getTargetApp() ?: return
 
         if (dataHolder.shouldHideFromUid(callingUid, targetApp) == true) {
-            returnValue.result = null
+            hookData.result = valueForHiding
             service.increasePMFilterCount(callingUid)
             logD(TAG) { "@$methodName caller cache: $callingUid, target: $targetApp" }
             return
         }
 
-        val caller = getPackagesForUidLocal(pms, callingUid).firstOrNull {
+        val caller = getPackagesForUidLocal(callingUid).firstOrNull {
             service.shouldHide(it, targetApp)
         }
 
@@ -122,7 +136,7 @@ class DpmHook : IFrameworkHook {
             logD(TAG) { "@$methodName: query filtered for $callingUid ($caller)" }
             val last = lastDPMApp.getAndSet(caller)
             if (last != caller) logI(TAG) { "@$methodName: query from $caller" }
-            returnValue.result = null
+            hookData.result = valueForHiding
             service.increasePMFilterCount(caller)
             dataHolder.putShouldHideUidCache(callingUid, caller, targetApp)
         }

@@ -39,10 +39,6 @@ class DeveloperOptionsPreset : BasePreset(NAME) {
             "verifier_verify_adb_installs",
             null,
         ),
-        ReplacementItem(
-            "wifi_scan_throttle_enabled",
-            "0",
-        ),
         /*
         ReplacementItem(
             "debug.force_rtl",

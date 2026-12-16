@@ -19,5 +19,17 @@ class InputMethodPreset : BasePreset(NAME) {
             "com.google.android.tts",
             Constants.SETTINGS_SECURE,
         ),
+        ReplacementItem(
+            Settings.Secure.ENABLED_INPUT_METHODS,
+            null,
+            Constants.SETTINGS_SECURE,
+            connectToHook = true,
+        ),
+        ReplacementItem(
+            Settings.Secure.SELECTED_INPUT_METHOD_SUBTYPE,
+            null,
+            Constants.SETTINGS_SECURE,
+            connectToHook = true,
+        ),
     )
 }

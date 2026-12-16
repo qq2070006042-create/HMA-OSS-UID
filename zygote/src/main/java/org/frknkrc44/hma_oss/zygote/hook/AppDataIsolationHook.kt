@@ -11,14 +11,15 @@ import org.frknkrc44.hma_oss.zygote.service.SystemServerHook.classLoader
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logD
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logE
 import org.frknkrc44.hma_oss.zygote.util.Logcat.logI
-import org.frknkrc44.hma_oss.zygote.util.ServiceUtils.getPackagesForUidLocal
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.firstArgWithSimpleName
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getArgument
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getBooleanField
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getIntField
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.getObjectField
+import org.frknkrc44.hma_oss.zygote.util.ZLUtils.returnType
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.setBooleanField
 import org.frknkrc44.hma_oss.zygote.util.ZLUtils.thisObject
+import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.INSTALLER_CLASS
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.PROCESS_LIST_CLASS
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.PROCESS_RECORD_INTERNAL_CLASS
 import org.frknkrc44.hma_oss.zygote.util.ZygoteConstants.STORAGE_MANAGER_SERVICE_CLASS
@@ -34,6 +35,7 @@ class AppDataIsolationHook : IFrameworkHook {
         private const val APPDATA_ISOLATION_ENABLED = "mAppDataIsolationEnabled"
         private const val VOLD_APPDATA_ISOLATION_ENABLED = "mVoldAppDataIsolationEnabled"
         private const val FUSE_PROP = "persist.sys.fuse"
+        private const val FIRST_API_LEVEL_PROP = "ro.product.first_api_level"
     }
 
     private var voldHookSkipped = false
@@ -46,6 +48,10 @@ class AppDataIsolationHook : IFrameworkHook {
         (!PropertyUtils.isAppDataIsolationEnabled && it.altAppDataIsolation) ||
         (!PropertyUtils.isVoldAppDataIsolationEnabled && it.altVoldAppDataIsolation)
     }
+
+    private val shouldSkipLegacyObbMigration get() =
+        !PropertyUtils.isVoldAppDataIsolationEnabled &&
+        (SystemProperties.get(FIRST_API_LEVEL_PROP).toIntOrNull() ?: 0) < Build.VERSION_CODES.Q
 
     @SuppressLint("PrivateApi")
     override fun load() {
@@ -181,7 +187,7 @@ class AppDataIsolationHook : IFrameworkHook {
                 hookAfter(
                     PROCESS_LIST_CLASS,
                     "needsStorageDataIsolation",
-                ) { _, frame, returnValue ->
+                ) { _, frame, hookData ->
                     if (config.altVoldAppDataIsolation) {
                         val app = frame.firstArgWithSimpleName("ProcessRecord")!!
                         val uid = runCatching {
@@ -190,7 +196,7 @@ class AppDataIsolationHook : IFrameworkHook {
                             getIntField(app, "uid", processRecordIntClass)
                         }
 
-                        val apps = getPackagesForUidLocal(pms, uid)
+                        val apps = getPackagesForUidLocal(uid)
 
                         if (config.detailLog) {
                             val processName = runCatching {
@@ -212,17 +218,17 @@ class AppDataIsolationHook : IFrameworkHook {
                                 getBooleanField(app, "appZygote", processRecordIntClass)
                             }
 
-                            logD(TAG) { "@needsStorageDataIsolation $uid and ${apps.contentToString()} - $processName value without override: ${returnValue.result}, mount node: $mountNode, isolated: $isolated, appZygote: $appZygote" }
+                            logD(TAG) { "@needsStorageDataIsolation $uid and ${apps.contentToString()} - $processName value without override: ${hookData.result}, mount node: $mountNode, isolated: $isolated, appZygote: $appZygote" }
                         }
 
                         // Do not isolate this module for safety
                         if (apps.contains(BuildConfig.APP_PACKAGE_NAME)) {
-                            returnValue.result = false
+                            hookData.result = false
                             return@hookAfter
                         }
 
                         if (apps.any { service.isAppDataIsolationExcluded(it) }) {
-                            returnValue.result = false
+                            hookData.result = false
                             return@hookAfter
                         }
 
@@ -231,7 +237,7 @@ class AppDataIsolationHook : IFrameworkHook {
                             logD(TAG) { "@needsStorageDataIsolation $uid and ${apps.contentToString()} - isSystemApp: $isSystemApp" }
 
                             if (isSystemApp) {
-                                returnValue.result = false
+                                hookData.result = false
                                 return@hookAfter
                             }
                         }
@@ -258,6 +264,18 @@ class AppDataIsolationHook : IFrameworkHook {
                         }
 
                         keysToRemove.forEach { pidPkgMap.remove(it) }
+                    }
+                }
+            }
+
+            if (shouldSkipLegacyObbMigration) {
+                hookBefore(
+                    INSTALLER_CLASS,
+                    "migrateLegacyObbData",
+                ) { _, frame, returnValue ->
+                    if (config.altVoldAppDataIsolation && !voldHookSkipped) {
+                        returnValue.result = if (frame.returnType == Boolean::class.javaPrimitiveType) true else null
+                        logI(TAG) { "Installer - Legacy OBB migration is skipped" }
                     }
                 }
             }
