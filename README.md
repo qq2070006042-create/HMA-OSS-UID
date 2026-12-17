@@ -1,6 +1,6 @@
 # HMA-OSS UID
 
-基于 HMA-OSS future 的 UID 过滤增强版，集成 FuseHide 的 MediaProvider 零宽路径修复。
+基于 [Moderate-Qi/HMA-OSS-UID](https://github.com/Moderate-Qi/HMA-OSS-UID)（基础项目 HMA-OSS future）的 UID 过滤增强版，集成 FuseHide 的 MediaProvider 零宽路径修复。
 
 ## 功能
 
@@ -23,6 +23,7 @@
 - [构建说明](BUILDING.md)
 - [更新记录](CHANGELOG_LOCAL.md)
 - [来源与版权](NOTICE.md)
-- 上游：[frknkrc44/HMA-OSS](https://github.com/frknkrc44/HMA-OSS)
+- 直接上游：[Moderate-Qi/HMA-OSS-UID](https://github.com/Moderate-Qi/HMA-OSS-UID)
+- 基础项目：[frknkrc44/HMA-OSS](https://github.com/frknkrc44/HMA-OSS)
 - 零宽修复：[XiaoTong6666/FuseHide](https://github.com/XiaoTong6666/FuseHide)
 - 许可证：[AGPL-3.0](LICENSE.md)；UID / Loader 组件见 [UID-LICENSE](uid-native/UID-LICENSE)、[LOADER-LICENSE](uid-native/LOADER-LICENSE)
