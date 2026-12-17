@@ -44,7 +44,7 @@ open class PmsHookTarget33 : PmsHookTargetBase() {
                             callerUid, targetUid, snapshot.uidFilterEnabled, snapshot.uidFilterRevision,
                             { !pms.getPackagesForUid(targetUid!!).isNullOrEmpty() },
                             {
-                                getPackagesForUidLocal(pms, callerUid).any { pkg ->
+                                getPackagesForUidLocal(callerUid).any { pkg ->
                                     snapshot.scope[pkg]?.uidFilterForApp == true &&
                                             service.isUidFilterEligiblePackage(pkg)
                                 }
