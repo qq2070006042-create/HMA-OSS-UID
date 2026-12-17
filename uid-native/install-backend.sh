@@ -10,7 +10,7 @@ MODULE=/data/adb/modules/hma_oss_zygisk
     echo '已有待重启的 HMA 更新，请先完成该次更新。'; exit 1;
 }
 BACKUP=/data/adb/hma_uid_backups/$(date +%Y%m%d-%H%M%S)-$$
-mkdir -p "$BACKUP/zygisk"
+mkdir -p "$BACKUP/zygisk" "$BACKUP/lib/arm64-v8a"
 chmod 0700 /data/adb/hma_uid_backups "$BACKUP"
 for OLD in "$MODULE"/classes*.dex; do
     [ -f "$OLD" ] || continue
@@ -21,6 +21,9 @@ for OLD in "$MODULE"/classes*.dex; do
 done
 cp -p "$MODULE/module.prop" "$BACKUP/module.prop"
 cp -p "$MODULE/zygisk/arm64-v8a.so" "$BACKUP/zygisk/arm64-v8a.so"
+for NAME in lib/arm64-v8a/libfusehide.so lib/arm64-v8a/libfusehide_zygisk.so; do
+    [ -f "$MODULE/$NAME" ] && cp -p "$MODULE/$NAME" "$BACKUP/$NAME"
+done
 cp "$SOURCE/restore-backend.sh" "$BACKUP/restore-backend.sh"
 for DIR in /data/misc/hide_my_applist_*; do
     [ -f "$DIR/config.json" ] || continue
@@ -28,17 +31,23 @@ for DIR in /data/misc/hide_my_applist_*; do
 done
 
 # Publish new inodes rather than truncate a DSO that a live process may map.
-for NAME in classes.dex zygisk/arm64-v8a.so module.prop; do
+for NAME in classes.dex zygisk/arm64-v8a.so module.prop \
+    lib/arm64-v8a/libfusehide.so lib/arm64-v8a/libfusehide_zygisk.so; do
     [ -f "$SOURCE/payload/$NAME" ] || { echo '后端文件不完整'; exit 1; }
+    case "$NAME" in
+        */*) mkdir -p "$MODULE/${NAME%/*}";;
+    esac
     cp "$SOURCE/payload/$NAME" "$MODULE/$NAME.uid-next"
     chmod 0644 "$MODULE/$NAME.uid-next"
     chown 0:0 "$MODULE/$NAME.uid-next"
     chcon u:object_r:system_file:s0 "$MODULE/$NAME.uid-next" 2>/dev/null || true
 done
-for NAME in classes.dex zygisk/arm64-v8a.so module.prop; do
+for NAME in classes.dex zygisk/arm64-v8a.so module.prop \
+    lib/arm64-v8a/libfusehide.so lib/arm64-v8a/libfusehide_zygisk.so; do
     mv -f "$MODULE/$NAME.uid-next" "$MODULE/$NAME"
 done
 echo '集成后端已更新，原有 v3 UID 开关状态保留。'
+echo '已同步 MediaProvider 零宽路径修复所需的 FuseHide 原生库。'
 echo '请重启手机一次；UID 过滤默认开启，已有手动开关设置继续保留。'
 echo "原后端和配置已备份：$BACKUP"
 echo '关闭 UID 开关后重新打开受影响应用，即可恢复，无需整机重启。'

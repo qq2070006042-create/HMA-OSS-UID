@@ -15,3 +15,5 @@
 
 - [longze777/UID-](https://github.com/longze777/UID-) — UID component reference
 - [Moderate-Qi](https://github.com/Moderate-Qi) — UID integration, manager migration and enhanced documentation
+- [XiaoTong6666/FuseHide](https://github.com/XiaoTong6666/FuseHide) — MediaProvider zero-width/default-ignorable path fix and Zygisk native injection bridge
+- [Dobby](https://github.com/jmpews/Dobby) — inline hook framework (vendored via FuseHide's fork for the FuseHide bridge)

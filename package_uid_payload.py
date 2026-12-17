@@ -6,6 +6,10 @@ root = Path(__file__).resolve().parent
 apks = list((root / 'zygote/build/outputs/apk/release').glob('*.apk'))
 if len(apks) != 1:
     raise SystemExit(f'Expected one backend APK, got {apks}')
+fusehide_dir = root / 'fusehide-native/build/arm64-v8a'
+for name in ('libfusehide.so', 'libfusehide_zygisk.so'):
+    if not (fusehide_dir / name).is_file():
+        raise SystemExit(f'Missing FuseHide build output: {fusehide_dir / name}')
 target = root / 'app/src/main/assets/uid-backend.zip'
 target.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(apks[0]) as apk, zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as out:
@@ -14,6 +18,9 @@ with zipfile.ZipFile(apks[0]) as apk, zipfile.ZipFile(target, 'w', zipfile.ZIP_D
         raise SystemExit(f'Unexpected backend dex layout: {dex}')
     out.writestr('payload/classes.dex', apk.read('classes.dex'))
     out.write(root / 'uid-native/build/arm64-v8a.so', 'payload/zygisk/arm64-v8a.so')
+    out.write(fusehide_dir / 'libfusehide.so', 'payload/lib/arm64-v8a/libfusehide.so')
+    out.write(fusehide_dir / 'libfusehide_zygisk.so',
+              'payload/lib/arm64-v8a/libfusehide_zygisk.so')
     out.write(root / 'uid-native/install-backend.sh', 'install-backend.sh')
     out.write(root / 'uid-native/restore-backend.sh', 'restore-backend.sh')
     out.writestr('payload/module.prop', '''id=hma_oss_zygisk
@@ -22,7 +29,7 @@ version=HMA-OSS-future-cffe9e36-UID-5.0
 versionCode=7304672
 minSdkVersion=29
 author=frknkrc44; local scoped UID integration
-description=System service loaded by HMA; optional scoped ARM64 UID filtering
+description=System service loaded by HMA; optional scoped ARM64 UID filtering and MediaProvider zero-width path protection
 entrypoint=org.frknkrc44.hma_oss.zygote.ZygoteEntry
 attachNativeLibs=false
 ''')

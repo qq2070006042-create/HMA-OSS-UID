@@ -101,3 +101,4 @@ publication-output/
 publication/manager-migration/classes/
 publication/manager-migration/dex/
 uid-native/tests/trace_reason_probe
+app/src/main/assets/uid-backend.zip

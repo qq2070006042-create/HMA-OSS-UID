@@ -5,9 +5,28 @@
 #include "dex.hpp"
 #include "raii.hpp"
 
+#include <android/dlext.h>
+#include <dlfcn.h>
+#include <fcntl.h>
 #include <jni.h>
+#include <unistd.h>
 
 #include <string.h> // NOLINT(*-deprecated-headers)
+
+namespace {
+
+constexpr char kFuseHideBridgePath[] = "lib/arm64-v8a/libfusehide_zygisk.so";
+constexpr char kFuseHideBridgeSoname[] = "libfusehide_zygisk.so";
+constexpr char kMediaProviderPackage[] = "com.android.providers.media.module";
+constexpr char kGoogleMediaProviderPackage[] = "com.google.android.providers.media.module";
+
+bool isMediaProviderProcess(const char *processName) {
+    return processName != nullptr &&
+           (strcmp(processName, kMediaProviderPackage) == 0 ||
+            strcmp(processName, kGoogleMediaProviderPackage) == 0);
+}
+
+} // namespace
 
 void ZygoteLoaderModule::onLoad(zygisk::Api *_api, JNIEnv *_env) {
     api = _api;
@@ -39,6 +58,9 @@ const char *get_package_name(const char *data_dir, const char *process_name) {
 void ZygoteLoaderModule::preAppSpecialize(zygisk::AppSpecializeArgs *args) {
     if (!(args->is_child_zygote && *args->is_child_zygote)) uidFilter.prepare(api, args->uid);
     RAIIStr process_name = get_string_data(env, args->nice_name);
+    if (isMediaProviderProcess(process_name)) {
+        loadFuseHideBridge(args);
+    }
     RAIIStr data_dir = get_string_data(env, args->app_data_dir);
 
     if (!process_name || !data_dir) {
@@ -57,8 +79,80 @@ void ZygoteLoaderModule::preAppSpecialize(zygisk::AppSpecializeArgs *args) {
 }
 
 void ZygoteLoaderModule::postAppSpecialize(const zygisk::AppSpecializeArgs *args) {
+    postFuseHideBridge(args);
     callJavaPostSpecialize();
-    if (uidFilter.finish()) api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+    if (uidFilter.finish() && fuseHideModule == nullptr) {
+        api->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
+    }
+}
+
+void ZygoteLoaderModule::loadFuseHideBridge(zygisk::AppSpecializeArgs *args) {
+    if (fuseHideModule != nullptr) {
+        return;
+    }
+    if (api == nullptr || env == nullptr) {
+        return;
+    }
+
+    const int module_dir = api->getModuleDir();
+    if (module_dir < 0) {
+        LOGI("skip FuseHide zero-width bridge: getModuleDir failed");
+        return;
+    }
+    const int library_fd = openat(module_dir, kFuseHideBridgePath, O_RDONLY | O_CLOEXEC);
+    close(module_dir);
+    if (library_fd < 0) {
+        LOGI("skip FuseHide zero-width bridge: %s is missing", kFuseHideBridgePath);
+        return;
+    }
+
+    android_dlextinfo extinfo{};
+    extinfo.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
+    extinfo.library_fd = library_fd;
+    void *handle = android_dlopen_ext(kFuseHideBridgeSoname, RTLD_NOW | RTLD_LOCAL, &extinfo);
+    close(library_fd);
+    if (handle == nullptr) {
+        LOGI("skip FuseHide zero-width bridge: load failed: %s", dlerror());
+        return;
+    }
+
+    using CreateFn = void *(*)(zygisk::Api *, JNIEnv *);
+    using PreFn = void (*)(void *, zygisk::AppSpecializeArgs *);
+    using PostFn = void (*)(void *, const zygisk::AppSpecializeArgs *);
+    auto create = reinterpret_cast<CreateFn>(
+            dlsym(handle, "hma_fusehide_module_create"));
+    auto pre = reinterpret_cast<PreFn>(
+            dlsym(handle, "hma_fusehide_module_pre"));
+    auto post = reinterpret_cast<PostFn>(
+            dlsym(handle, "hma_fusehide_module_post"));
+    if (create == nullptr || pre == nullptr || post == nullptr) {
+        LOGI("skip FuseHide zero-width bridge: entry symbols are missing");
+        dlclose(handle);
+        return;
+    }
+
+    void *module = create(api, env);
+    if (module == nullptr) {
+        LOGI("skip FuseHide zero-width bridge: module creation failed");
+        dlclose(handle);
+        return;
+    }
+
+    fuseHideHandle = handle;
+    fuseHideModule = module;
+    pre(module, args);
+    LOGI("FuseHide zero-width bridge injected into MediaProvider");
+}
+
+void ZygoteLoaderModule::postFuseHideBridge(const zygisk::AppSpecializeArgs *args) {
+    if (fuseHideModule == nullptr || fuseHideHandle == nullptr) {
+        return;
+    }
+    using PostFn = void (*)(void *, const zygisk::AppSpecializeArgs *);
+    auto post = reinterpret_cast<PostFn>(dlsym(fuseHideHandle, "hma_fusehide_module_post"));
+    if (post != nullptr) {
+        post(fuseHideModule, args);
+    }
 }
 
 void ZygoteLoaderModule::preServerSpecialize(zygisk::ServerSpecializeArgs *args) {

@@ -5,7 +5,7 @@ BACKUP=${1:?请指定安装时输出的备份目录}
 MODULE=/data/adb/modules/hma_oss_zygisk
 [ -d "$MODULE/zygisk" ] || { echo '未找到 HMA 后端'; exit 1; }
 SAVE=/data/adb/hma_uid_backups/before-restore-$(date +%Y%m%d-%H%M%S)-$$
-mkdir -p "$SAVE/zygisk"
+mkdir -p "$SAVE/zygisk" "$SAVE/lib/arm64-v8a"
 chmod 0700 "$SAVE"
 for NAME in classes.dex zygisk/arm64-v8a.so module.prop; do
     [ -s "$BACKUP/$NAME" ] || { echo "备份文件缺失：$NAME"; exit 1; }
@@ -15,7 +15,18 @@ for NAME in classes.dex zygisk/arm64-v8a.so module.prop; do
     chown 0:0 "$MODULE/$NAME.uid-restore"
     chcon u:object_r:system_file:s0 "$MODULE/$NAME.uid-restore" 2>/dev/null || true
 done
-for NAME in classes.dex zygisk/arm64-v8a.so module.prop; do
+for NAME in lib/arm64-v8a/libfusehide.so lib/arm64-v8a/libfusehide_zygisk.so; do
+    [ -s "$BACKUP/$NAME" ] || continue
+    [ -f "$MODULE/$NAME" ] && cp -p "$MODULE/$NAME" "$SAVE/$NAME"
+    mkdir -p "$MODULE/${NAME%/*}"
+    cp "$BACKUP/$NAME" "$MODULE/$NAME.uid-restore"
+    chmod 0644 "$MODULE/$NAME.uid-restore"
+    chown 0:0 "$MODULE/$NAME.uid-restore"
+    chcon u:object_r:system_file:s0 "$MODULE/$NAME.uid-restore" 2>/dev/null || true
+done
+for NAME in classes.dex zygisk/arm64-v8a.so module.prop \
+    lib/arm64-v8a/libfusehide.so lib/arm64-v8a/libfusehide_zygisk.so; do
+    [ -f "$MODULE/$NAME.uid-restore" ] || continue
     mv -f "$MODULE/$NAME.uid-restore" "$MODULE/$NAME"
 done
 echo '后端已恢复；请恢复配套管理器 APK，再重启手机。配置备份保留原位。'

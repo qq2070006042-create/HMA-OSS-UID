@@ -1,5 +1,11 @@
 # 增强更新记录
 
+## 未发布：MediaProvider 零宽路径保护
+
+- 基于 [FuseHide](https://github.com/XiaoTong6666/FuseHide) `f6a23c0` 的 Zygisk 原生实现，合入 `is_app_accessible_path`、`is_package_owned_path`、`is_bpf_backing_path` 的路径规范化，以及 `strcasecmp` / `EqualsIgnoreCase` 的 Default_Ignorable 字符忽略比较。
+- 只安装零宽路径门禁所需的最小 Hook；不引入 FuseHide 的 LSPosed 后端、Java 配置桥、普通路径隐藏规则、目录过滤和缓存失效逻辑。
+- HMA 现有 Zygisk 加载器在 MediaProvider 进程内加载 FuseHide 原生桥接库；模块 ZIP 和管理器一键更新 payload 会同步部署 `libfusehide.so` 与 `libfusehide_zygisk.so`。
+
 ## HMA-OSS-future-cffe9e36-UID-5.0
 
 基于 HMA-OSS 官方 `future` 分支最新提交 `cffe9e3691fd03f85158a86ba209b59a1dd4d004` 构建。

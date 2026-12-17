@@ -9,16 +9,25 @@ root=Path(__file__).resolve().parent.parent
 p=argparse.ArgumentParser()
 for name in ('manager','backend','native','helper','certificate','output'):
     p.add_argument('--'+name,required=True,type=Path)
+for name in ('fusehide','fusehide_bridge'):
+    p.add_argument('--'+name.replace('_','-'),required=True,type=Path)
 a=p.parse_args()
 with zipfile.ZipFile(a.backend) as z:backend=z.read('classes.dex')
 with zipfile.ZipFile(a.manager) as z:
     with zipfile.ZipFile(io.BytesIO(z.read('assets/uid-backend.zip'))) as payload:
         if payload.read('payload/classes.dex')!=backend:raise SystemExit('Manager/backend DEX mismatch')
         if payload.read('payload/zygisk/arm64-v8a.so')!=a.native.read_bytes():raise SystemExit('Manager/native mismatch')
+        if payload.read('payload/lib/arm64-v8a/libfusehide.so')!=a.fusehide.read_bytes():raise SystemExit('Manager/FuseHide runtime mismatch')
+        if payload.read('payload/lib/arm64-v8a/libfusehide_zygisk.so')!=a.fusehide_bridge.read_bytes():raise SystemExit('Manager/FuseHide bridge mismatch')
         metadata=payload.read('payload/module.prop')
 template=root/'publication/module-template'
 files={f.relative_to(template).as_posix():f.read_bytes() for f in template.rglob('*') if f.is_file()}
-files.update({'classes.dex':backend,'manager.apk':a.manager.read_bytes(),'zygisk/arm64-v8a.so':a.native.read_bytes(),'module.prop':metadata,
+files.update({'classes.dex':backend,'manager.apk':a.manager.read_bytes(),'zygisk/arm64-v8a.so':a.native.read_bytes(),
+              'lib/arm64-v8a/libfusehide.so':a.fusehide.read_bytes(),
+              'lib/arm64-v8a/libfusehide_zygisk.so':a.fusehide_bridge.read_bytes(),
+              'LICENSES/FuseHide-LICENSE.txt':(root/'third_party/fusehide/LICENSE').read_bytes(),
+              'LICENSES/Dobby-LICENSE.txt':(root/'third_party/fusehide/third_party/Dobby/LICENSE').read_bytes(),
+              'module.prop':metadata,
               'migration/helper.dex':a.helper.read_bytes(),'migration/manager-cert.der':a.certificate.read_bytes()})
 verify='''# Resource checks consumed by the installer.
 ui_print "- Verify module resources"

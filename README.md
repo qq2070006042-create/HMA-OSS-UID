@@ -13,6 +13,7 @@
 - **开机自动恢复。** 系统就绪后恢复规则与开关状态，配合后台重试处理服务启动时序。
 - **管理器与后端完整刷入包。** 在 SukiSU Nova 中刷入 ZIP，一次完成配套更新，管理器标题为 `HMA-OSS UID`，模块列表显示 `HMA-OSS-future-cffe9e36-UID-5.0`。
 - **管理器配置迁移。** 签名切换时备份原管理器配置，安装配套管理器后恢复配置，并提供恢复入口。
+- **MediaProvider 零宽路径保护。** 引入 FuseHide 的 Zygisk 原生修复链路，在 MediaProvider 的 `libfuse_jni.so` 路径门禁与字符串比较处处理零宽/Default_Ignorable 字符，避免通过 `Android/data`、`Android/obb` 的 Unicode 路径绕过访问判断。此能力跟随 HMA 的 Zygisk 模块常开，不依赖 LSPosed；不启用 FuseHide 的普通文件隐藏规则和配置界面。
 
 ## 上游更新
 
