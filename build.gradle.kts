@@ -79,7 +79,7 @@ extra["minSdkVer"] = minSdkVer
 val targetSdkVer = 37
 extra["targetSdkVer"] = targetSdkVer
 
-val minorSdkVer = 0
+val minorSdkVer = 2
 extra["minorSdkVer"] = minorSdkVer
 
 val appVerCode = 7304672
