@@ -10,7 +10,7 @@
 - 提供完整刷入包、管理器、配置迁移和恢复入口。
 
 上游基线：HMA-OSS future `f153f1c`（含 `oss-179`）  
-版本标识：`HMA-OSS-future-cffe9e36-UID-5.0`
+版本标识：`oss-179`
 
 ## 使用
 

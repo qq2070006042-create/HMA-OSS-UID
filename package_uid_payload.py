@@ -25,8 +25,8 @@ with zipfile.ZipFile(apks[0]) as apk, zipfile.ZipFile(target, 'w', zipfile.ZIP_D
     out.write(root / 'uid-native/restore-backend.sh', 'restore-backend.sh')
     out.writestr('payload/module.prop', '''id=hma_oss_zygisk
 name=HMA-OSS-UID
-version=1.0
-versionCode=7304672
+version=oss-179
+versionCode=7304662
 minSdkVersion=29
 author=酷安@月虹yh
 description=System service loaded by HMA; optional scoped ARM64 UID filtering and MediaProvider zero-width path protection
