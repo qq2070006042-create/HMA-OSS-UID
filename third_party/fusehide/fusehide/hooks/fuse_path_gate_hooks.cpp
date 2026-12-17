@@ -17,6 +17,7 @@
 
 #include "fusehide/hooks/wrapper_context.hpp"
 #include "fusehide/hooks/wrappers.hpp"
+#include "fusehide/policy/path_policy.hpp"
 
 #include <cstring>
 
