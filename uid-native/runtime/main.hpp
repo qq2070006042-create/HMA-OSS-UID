@@ -22,9 +22,15 @@ private:
 
     void callJavaPostSpecialize();
 
+    void loadFuseHideBridge(zygisk::AppSpecializeArgs *args);
+
+    void postFuseHideBridge(const zygisk::AppSpecializeArgs *args);
+
 private:
     zygisk::Api *api = nullptr;
     JNIEnv *env = nullptr;
     jclass entrypoint = nullptr;
+    void *fuseHideHandle = nullptr;
+    void *fuseHideModule = nullptr;
     HmaUidFilter uidFilter;
 };

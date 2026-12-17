@@ -61,6 +61,9 @@ jobs:
             echo "keyPassword=$PASS"
           } > local.properties
 
+      - name: Build FuseHide zero-width native libraries
+        run: python3 build_fusehide_native.py
+
       - name: Build ARM64 UID native library
         run: python3 build_uid_native.py
 
@@ -92,6 +95,8 @@ jobs:
             --manager "$MANAGER" \
             --backend "$BACKEND" \
             --native uid-native/build/arm64-v8a.so \
+            --fusehide fusehide-native/build/arm64-v8a/libfusehide.so \
+            --fusehide-bridge fusehide-native/build/arm64-v8a/libfusehide_zygisk.so \
             --helper publication/manager-migration/dex/classes.dex \
             --certificate release-input/manager-cert.der \
             --output "$OUT"
@@ -99,7 +104,9 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$MANAGER" > release-input/manager-apksigner.txt
           "$APKSIGNER" verify --verbose --print-certs "$BACKEND" > release-input/backend-apksigner.txt
           unzip -t "$OUT"
-          sha256sum "$MANAGER" "$BACKEND" "$OUT" uid-native/build/arm64-v8a.so > release-input/SHA256SUMS.txt
+          sha256sum "$MANAGER" "$BACKEND" "$OUT" uid-native/build/arm64-v8a.so \
+            fusehide-native/build/arm64-v8a/libfusehide.so \
+            fusehide-native/build/arm64-v8a/libfusehide_zygisk.so > release-input/SHA256SUMS.txt
           cat release-input/SHA256SUMS.txt
 
       - name: Upload compiled module and APKs
@@ -112,6 +119,7 @@ jobs:
             app/build/outputs/apk/release/*.apk
             zygote/build/outputs/apk/release/*.apk
             uid-native/build/arm64-v8a.so
+            fusehide-native/build/arm64-v8a/*.so
             release-input/SHA256SUMS.txt
             release-input/manager-apksigner.txt
             release-input/backend-apksigner.txt

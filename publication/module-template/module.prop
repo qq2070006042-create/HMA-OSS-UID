@@ -4,6 +4,6 @@ version=HMA-OSS-future-cffe9e36-UID-5.0
 versionCode=7304672
 minSdkVersion=29
 author=frknkrc44; local scoped UID integration
-description=System service loaded by HMA; optional scoped ARM64 UID filtering
+description=System service loaded by HMA; optional scoped ARM64 UID filtering and MediaProvider zero-width path protection
 entrypoint=org.frknkrc44.hma_oss.zygote.ZygoteEntry
 attachNativeLibs=false
