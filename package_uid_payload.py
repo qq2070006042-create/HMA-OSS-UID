@@ -26,7 +26,7 @@ with zipfile.ZipFile(apks[0]) as apk, zipfile.ZipFile(target, 'w', zipfile.ZIP_D
     out.writestr('payload/module.prop', '''id=hma_oss_zygisk
 name=HMA-OSS-UID
 version=oss-179
-versionCode=7304662
+versionCode=7304673
 minSdkVersion=29
 author=酷安@月虹yh
 description=System service loaded by HMA; optional scoped ARM64 UID filtering and MediaProvider zero-width path protection
