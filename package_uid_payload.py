@@ -7,6 +7,7 @@ apks = list((root / 'zygote/build/outputs/apk/release').glob('*.apk'))
 if len(apks) != 1:
     raise SystemExit(f'Expected one backend APK, got {apks}')
 target = root / 'app/src/main/assets/uid-backend.zip'
+target.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(apks[0]) as apk, zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as out:
     dex = [n for n in apk.namelist() if n.startswith('classes') and n.endswith('.dex')]
     if dex != ['classes.dex']:
