@@ -1,8 +1,8 @@
-# HMA-OSS UID · 应用隐藏一体化增强版
+# HMA-OSS UID · 应用隐藏与 FuseHide 零宽路径防护增强版
 
-在 HMA-OSS 中集成 UID 过滤，让应用列表隐藏和 UID 查询隐藏共同使用一套规则。选择作用应用、配置隐藏列表后，UID 过滤自动跟随，管理起来更直接。
+基于 HMA-OSS future 的 UID 过滤与应用隐藏增强版，集成 FuseHide 的 MediaProvider 零宽路径修复。UID 过滤让应用列表隐藏和 UID 查询隐藏共用一套规则；FuseHide 部分通过 Zygisk 原生注入修复 `Android/data`、`Android/obb` 的 Unicode 零宽字符绕过，不依赖 LSPosed。
 
-基于版本：**HMA-OSS future `cffe9e36`**。增强维护：[Moderate-Qi](https://github.com/Moderate-Qi)。
+当前源码基线：**HMA-OSS future `f153f1c`**（含 `master` 的 `oss-179`）；版本标识沿用 `HMA-OSS-future-cffe9e36-UID-5.0`。增强维护：[Moderate-Qi](https://github.com/Moderate-Qi)。
 
 ## 相比原版增加
 
@@ -13,11 +13,17 @@
 - **开机自动恢复。** 系统就绪后恢复规则与开关状态，配合后台重试处理服务启动时序。
 - **管理器与后端完整刷入包。** 在 SukiSU Nova 中刷入 ZIP，一次完成配套更新，管理器标题为 `HMA-OSS UID`，模块列表显示 `HMA-OSS-future-cffe9e36-UID-5.0`。
 - **管理器配置迁移。** 签名切换时备份原管理器配置，安装配套管理器后恢复配置，并提供恢复入口。
-- **MediaProvider 零宽路径保护。** 引入 FuseHide 的 Zygisk 原生修复链路，在 MediaProvider 的 `libfuse_jni.so` 路径门禁与字符串比较处处理零宽/Default_Ignorable 字符，避免通过 `Android/data`、`Android/obb` 的 Unicode 路径绕过访问判断。此能力跟随 HMA 的 Zygisk 模块常开，不依赖 LSPosed；不启用 FuseHide 的普通文件隐藏规则和配置界面。
+- **MediaProvider 零宽路径保护。** 引入 [FuseHide](https://github.com/XiaoTong6666/FuseHide) 的 Zygisk 原生修复链路，在 MediaProvider 的 `libfuse_jni.so` 路径门禁与字符串比较处处理零宽/Default_Ignorable 字符，避免通过 `Android/data`、`Android/obb` 的 Unicode 路径绕过访问判断。此能力跟随 HMA 的 Zygisk 模块常开，对 MediaProvider 服务的所有 FUSE 请求生效，不受 HMA 作用应用列表限制；不依赖 LSPosed，不启用 FuseHide 的普通文件隐藏规则和配置界面。
 
 ## 上游更新
 
-当前底包为官方 `future` 分支最新提交 `cffe9e36`，在 UID 4.0 权限查询可见性联动基础上全面升级 UID 5.0 精细化管控：新增每应用及默认配置独立 UID 过滤开关、列表真实生效状态分色展示与三分组排序、128 规则/系统应用原因精准弹窗诊断、共享 UID 伴生包与 Android 15+ `checkUidPermission` 一致性修复；原有进程启动时装载规则、开机恢复和管理器配置迁移继续完整保留。
+当前源码已同步至官方 `future` 分支 `f153f1c`（包含 `master` 的 `oss-179`），并保留 UID 5.0 的精细化管控：每应用及默认配置独立 UID 过滤开关、列表真实生效状态分色展示与三分组排序、128 规则/系统应用原因精准弹窗诊断、共享 UID 伴生包与 Android 15+ `checkUidPermission` 一致性修复；原有进程启动时装载规则、开机恢复和管理器配置迁移继续完整保留。
+
+## FuseHide 零宽路径修复
+
+- **注入范围：** 只进入 MediaProvider 进程（`com.android.providers.media.module`、`com.google.android.providers.media.module`），由 HMA 现有 Zygisk 加载器加载 FuseHide 原生桥接库。
+- **处理内容：** `is_app_accessible_path`、`is_package_owned_path`、`is_bpf_backing_path` 在调用 MediaProvider 原判断前规范化零宽/Default_Ignorable 字符；`strcasecmp` 与 `EqualsIgnoreCase` 同步忽略这些字符。
+- **不含内容：** FuseHide 的 LSPosed 后端、Java 配置桥、管理器 UI、普通路径隐藏规则、目录过滤和缓存失效 Hook。
 
 ## 使用方式
 
@@ -76,7 +82,7 @@
 
 ## 来源、版权与许可证
 
-上游项目：[future cffe9e36；frknkrc44、Kr328、Vladimir Kozelkov 及原项目贡献者](https://github.com/frknkrc44/HMA-OSS)。功能增强、集成和文档由 Moderate-Qi 维护，保留原作者署名与第三方版权记录。
+上游项目：[HMA-OSS；frknkrc44、Kr328、Vladimir Kozelkov 及原项目贡献者](https://github.com/frknkrc44/HMA-OSS)。零宽路径修复参考并裁剪自 [XiaoTong6666/FuseHide](https://github.com/XiaoTong6666/FuseHide)。功能增强、集成和文档由 Moderate-Qi 维护，保留原作者署名与第三方版权记录。
 
 [AGPL-3.0](LICENSE.md)，UID 与 Loader 组件分别保留 [Apache-2.0](uid-native/UID-LICENSE) 和 [MIT](uid-native/LOADER-LICENSE)。具体修改、来源和构建入口见 [CHANGELOG_LOCAL.md](CHANGELOG_LOCAL.md)、[NOTICE.md](NOTICE.md) 和 [BUILDING.md](BUILDING.md)。
 
