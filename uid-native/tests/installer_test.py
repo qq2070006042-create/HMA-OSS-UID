@@ -9,8 +9,10 @@ base = source.parent / 'evidence' / ('installer-fixture-' + str(time.time_ns()))
 base.mkdir(parents=True)
 module = base / 'module'
 (module / 'zygisk').mkdir(parents=True)
+(module / 'lib/arm64-v8a').mkdir(parents=True)
 payload = base / 'payload-root'
 (payload / 'payload/zygisk').mkdir(parents=True)
+(payload / 'payload/lib/arm64-v8a').mkdir(parents=True)
 fakebin = base / 'fakebin'
 fakebin.mkdir()
 (fakebin / 'id').write_text('#!/bin/sh\n[ "$1" = "-u" ] && { echo 0; exit 0; }\nexec /usr/bin/id "$@"\n', encoding='utf-8')
@@ -19,8 +21,20 @@ for command in ('chown', 'chcon'):
 for command in fakebin.iterdir():
     command.chmod(0o755)
 test_env = dict(os.environ, PATH=str(fakebin) + os.pathsep + os.environ.get('PATH', ''))
-old = {'module.prop': b'id=hma_oss_zygisk\nversion=original\n', 'classes.dex': b'original-dex', 'zygisk/arm64-v8a.so': b'original-loader'}
-new = {'module.prop': b'id=hma_oss_zygisk\nversion=test\n', 'classes.dex': b'new-dex', 'zygisk/arm64-v8a.so': b'new-loader'}
+old = {
+    'module.prop': b'id=hma_oss_zygisk\nversion=original\n',
+    'classes.dex': b'original-dex',
+    'zygisk/arm64-v8a.so': b'original-loader',
+    'lib/arm64-v8a/libfusehide.so': b'original-fusehide',
+    'lib/arm64-v8a/libfusehide_zygisk.so': b'original-fusehide-zygisk',
+}
+new = {
+    'module.prop': b'id=hma_oss_zygisk\nversion=test\n',
+    'classes.dex': b'new-dex',
+    'zygisk/arm64-v8a.so': b'new-loader',
+    'lib/arm64-v8a/libfusehide.so': b'new-fusehide',
+    'lib/arm64-v8a/libfusehide_zygisk.so': b'new-fusehide-zygisk',
+}
 for name in old:
     (module / name).write_bytes(old[name])
     (payload / 'payload' / name).write_bytes(new[name])
