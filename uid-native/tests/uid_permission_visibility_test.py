@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import subprocess
 import time
+from tooling import dependency_jar, java_bin, kotlin_version
 
 source = Path(__file__).resolve().parents[2]
 fixture = source.parent / 'evidence' / ('uid-permission-' + str(time.time_ns()))
@@ -34,16 +35,19 @@ fun main() {
     println("PASS 12 UID permission policy scenarios (host JVM)")
 }
 ''', encoding='utf-8')
-cache = Path.home() / '.gradle/caches/modules-2/files-2.1'
-compiler = next((cache / 'org.jetbrains.kotlin/kotlin-compiler-embeddable/2.4.21').rglob('*.jar'))
-stdlib = next((cache / 'org.jetbrains.kotlin/kotlin-stdlib/2.4.21').rglob('*.jar'))
+compiler = dependency_jar('org.jetbrains.kotlin', 'kotlin-compiler-embeddable', kotlin_version())
+stdlib = dependency_jar('org.jetbrains.kotlin', 'kotlin-stdlib', kotlin_version())
 deps = [compiler, stdlib]
-for rel in ['org.jetbrains.kotlin/kotlin-script-runtime/2.4.21', 'org.jetbrains.kotlin/kotlin-reflect/1.6.10',
-            'org.jetbrains/annotations', 'org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm']:
-    candidates = list((cache / rel).rglob('*.jar'))
-    if candidates:
-        deps.append(candidates[-1])
-java = Path('C:/Users/PS/Documents/Playground/XHS_Downloader_Android/jdk-21/jdk-21.0.12.1+1/bin/java.exe')
+for group, artifact in [
+    ('org.jetbrains.kotlin', 'kotlin-reflect'),
+    ('org.jetbrains', 'annotations'),
+    ('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm'),
+]:
+    try:
+        deps.append(dependency_jar(group, artifact))
+    except FileNotFoundError:
+        pass
+java = java_bin('java')
 classes = fixture / 'classes'
 subprocess.run([str(java), '-cp', os.pathsep.join(map(str, deps)),
     'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',

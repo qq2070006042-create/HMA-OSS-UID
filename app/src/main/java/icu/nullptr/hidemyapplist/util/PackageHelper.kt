@@ -75,6 +75,8 @@ object PackageHelper {
     }
 
     private val packageCache = MutableSharedFlow<Map<String, PackageCache>>(replay = 1)
+    @Volatile
+    private var packageCacheSnapshot: Map<String, PackageCache> = emptyMap()
     val appList = MutableSharedFlow<List<String>>(replay = 1)
 
     val isRefreshing = MutableSharedFlow<Boolean>(replay = 1)
@@ -126,7 +128,8 @@ object PackageHelper {
                     }
                 }
             }
-            packageCache.emit(cache)
+            packageCacheSnapshot = cache.toMap()
+            packageCache.emit(packageCacheSnapshot)
             appList.emit(cache.keys.toList())
             isRefreshing.emit(false)
         }.apply {
@@ -149,7 +152,7 @@ object PackageHelper {
     }
 
     private suspend fun getCacheNoThrow() = try {
-        packageCache.first()
+        packageCacheSnapshot.ifEmpty { packageCache.first() }
     } catch (_: Throwable) {
         mapOf()
     }
@@ -178,6 +181,8 @@ object PackageHelper {
     fun isSystem(packageName: String): Boolean = runBlocking {
         getCacheNoThrow()[packageName]?.info?.applicationInfo?.flags?.and(ApplicationInfo.FLAG_SYSTEM) != 0
     }
+
+    fun cachedPackage(packageName: String): PackageCache? = packageCacheSnapshot[packageName]
 
     fun loadAppIconFromAppInfo(appInfo: ApplicationInfo): Drawable {
         return if (appInfo.packageName == BuildConfig.APPLICATION_ID) {

@@ -26,6 +26,11 @@ class UidPolicyPublisher(
         Thread(job, "HMA-UidRules").apply { isDaemon = true }
     },
 ) {
+    private companion object {
+        private const val RETAINED_GENERATIONS = 3
+        private val GENERATION_NAME = Regex("g[0-9]+_[0-9]+")
+    }
+
     private val schedulingLock = Any()
     private val completionLock = Object()
     private var requestVersion = 0L
@@ -90,6 +95,7 @@ class UidPolicyPublisher(
     fun disableImmediately(version: Long? = null) = synchronized(publicationLock) {
         root.mkdirs()
         atomicWrite(File(root, "active"), "OFF\n")
+        cleanupGenerations()
         eligiblePackages = emptySet()
         diagnosticsByPackage = emptyMap()
         affected = emptySet()
@@ -267,6 +273,7 @@ class UidPolicyPublisher(
                     return true
                 }
                 atomicWrite(File(root, "active"), "$bootId $generation\n")
+                cleanupGenerations(generation)
                 eligiblePackages = publishedPackages.toSet()
                 diagnosticsByPackage = diagnostics.toMap()
                 affected = newAffected.toSet()
@@ -290,5 +297,18 @@ class UidPolicyPublisher(
         next.writeText(text, Charsets.UTF_8)
         Os.chmod(next.path, 0x1a4) // 0644
         Os.rename(next.path, file.path)
+    }
+
+    /** Keep a small grace window for processes that read the old active pointer during a swap. */
+    private fun cleanupGenerations(activeGeneration: String? = null) {
+        val generations = root.listFiles()
+            ?.filter { it.isDirectory && GENERATION_NAME.matches(it.name) }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        val keep = generations.take(RETAINED_GENERATIONS).mapTo(mutableSetOf()) { it.name }
+        activeGeneration?.let(keep::add)
+        generations.asSequence()
+            .filter { it.name !in keep }
+            .forEach { runCatching { it.deleteRecursively() } }
     }
 }

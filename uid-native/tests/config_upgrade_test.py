@@ -6,18 +6,23 @@ from pathlib import Path
 import os
 import subprocess
 import time
+from tooling import dependency_jar, java_bin, kotlin_version, library_version
 
 source = Path(__file__).resolve().parents[2]
 fixture = source.parent / 'evidence' / ('config-upgrade-' + str(time.time_ns()))
 fixture.mkdir(parents=True)
-cache = Path.home() / '.gradle/caches/modules-2/files-2.1'
-dependencies = [source / 'common/build/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar']
-for relative in ['org.jetbrains.kotlin/kotlin-stdlib/2.4.21',
-                 'org.jetbrains.kotlinx/kotlinx-serialization-json-jvm/1.11.0',
-                 'org.jetbrains.kotlinx/kotlinx-serialization-core-jvm/1.11.0']:
-    dependencies.append(next((cache / relative).rglob('*.jar')))
+class_jars = [
+    source / 'common/build/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar',
+    source / 'common/build/intermediates/compile_library_classes_jar/debug/bundleLibCompileToJarDebug/classes.jar',
+]
+dependencies = [next(path for path in class_jars if path.exists())]
+dependencies.extend([
+    dependency_jar('org.jetbrains.kotlin', 'kotlin-stdlib', kotlin_version()),
+    dependency_jar('org.jetbrains.kotlinx', 'kotlinx-serialization-json-jvm', library_version('kotlinx-serialization-json')),
+    dependency_jar('org.jetbrains.kotlinx', 'kotlinx-serialization-core-jvm', library_version('kotlinx-serialization-json')),
+])
 dependencies.append(Path(os.environ['ANDROID_HOME']) / 'platforms/android-37.0/android.jar')
-java = Path(os.environ['JAVA_HOME']) / 'bin'
+java = java_bin('java').parent
 suffix = '.exe' if os.name == 'nt' else ''
 test = fixture / 'ConfigUpgradeTest.java'
 test.write_text('''import icu.nullptr.hidemyapplist.common.JsonConfig;

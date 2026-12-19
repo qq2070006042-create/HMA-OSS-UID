@@ -7,6 +7,7 @@ from pathlib import Path
 import os
 import subprocess
 import time
+from tooling import dependency_jar, java_bin, kotlin_version
 
 source = Path(__file__).resolve().parents[2]
 root = source.parent
@@ -48,18 +49,24 @@ object BuildConfig {
     const val APP_VERSION_NAME = "boot-test"
 }
 ''',
+    'Common.kt': '''package icu.nullptr.hidemyapplist.common
+object Constants { const val MANAGER_WORK_MODE_OK = 1 }
+''',
     'Utils.kt': '''package icu.nullptr.hidemyapplist.common
+import android.content.pm.ApplicationInfo
 import org.frknkrc44.hma_oss.zygote.service.Pms
 object Utils {
     fun <T> binderLocalScope(block: () -> T): T = block()
     fun Pms.getInstalledApplicationsCompat(flags: Long, user: Int) = apps.also { calls++ }
+    fun ApplicationInfo.isSystemApp(): Boolean = flags and ApplicationInfo.FLAG_SYSTEM != 0
 }
 ''',
     'Service.kt': '''package org.frknkrc44.hma_oss.zygote.service
 import android.content.pm.ApplicationInfo
 class Config(var uidFilterEnabled: Boolean = true, var uidFilterRevision: Int = 3) {
-    val scope = setOf("caller")
+    val scope = mapOf("caller" to AppConfig())
 }
+class AppConfig(val uidFilterForApp: Boolean = true)
 class Pms {
     var calls = 0
     val apps = listOf(ApplicationInfo(10050, "caller"), ApplicationInfo(10051, "hidden"))
@@ -67,6 +74,7 @@ class Pms {
 class HMAService {
     @JvmField var config = Config()
     fun getConfig() = config
+    fun getManagerWorkMode() = icu.nullptr.hidemyapplist.common.Constants.MANAGER_WORK_MODE_OK
     val pms = Pms()
     var providerReady = false
     var onQuery: (() -> Unit)? = null
@@ -170,18 +178,19 @@ fun main(args: Array<String>) {
 }
 for name, text in stubs.items():
     (fixture / name).write_text(text, encoding='utf-8')
-cache = Path.home() / '.gradle/caches/modules-2/files-2.1'
-compiler = next((cache / 'org.jetbrains.kotlin/kotlin-compiler-embeddable/2.4.21').rglob('*.jar'))
-stdlib = next((cache / 'org.jetbrains.kotlin/kotlin-stdlib/2.4.21').rglob('*.jar'))
+compiler = dependency_jar('org.jetbrains.kotlin', 'kotlin-compiler-embeddable', kotlin_version())
+stdlib = dependency_jar('org.jetbrains.kotlin', 'kotlin-stdlib', kotlin_version())
 dependencies = [compiler, stdlib]
-for relative in ['org.jetbrains.kotlin/kotlin-script-runtime/2.4.21', 'org.jetbrains.kotlin/kotlin-reflect/1.6.10',
-                 'org.jetbrains/annotations', 'org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm']:
-    candidates = list((cache / relative).rglob('*.jar'))
-    if candidates:
-        dependencies.append(candidates[-1])
-java = root.parent.parent / 'XHS_Downloader_Android/jdk-21/jdk-21.0.12.1+1/bin/java.exe'
-if not java.exists():
-    java = Path(os.environ['JAVA_HOME']) / 'bin/java.exe'
+for group, artifact in [
+    ('org.jetbrains.kotlin', 'kotlin-reflect'),
+    ('org.jetbrains', 'annotations'),
+    ('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm'),
+]:
+    try:
+        dependencies.append(dependency_jar(group, artifact))
+    except FileNotFoundError:
+        pass
+java = java_bin('java')
 output = fixture / 'classes'
 subprocess.run([str(java), '-cp', os.pathsep.join(map(str, dependencies)),
     'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',

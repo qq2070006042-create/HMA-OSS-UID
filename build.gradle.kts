@@ -22,6 +22,12 @@ fun String.execute(currentWorkingDir: File = file("./")): String {
 
 val localProperties = Properties()
 file("local.properties").takeIf { it.exists() }?.inputStream()?.use { localProperties.load(it) }
+val releaseProperties = Properties()
+file("publication/version.properties").takeIf { it.exists() }?.inputStream()?.use { releaseProperties.load(it) }
+
+fun releaseProperty(name: String, fallback: String): String =
+    releaseProperties.getProperty(name, fallback)
+
 val ciBuild = providers.environmentVariable("CI").isPresent
 val officialBuild = localProperties.getProperty("officialBuild", "false") == "true"
 extra["officialBuild"] = officialBuild
@@ -82,9 +88,9 @@ extra["targetSdkVer"] = targetSdkVer
 val minorSdkVer = 2
 extra["minorSdkVer"] = minorSdkVer
 
-val appVerCode = 7304673
+val appVerCode = releaseProperty("appVersionCode", "7304673").toInt()
 extra["appVerCode"] = appVerCode
-val appVerName = "oss-179"
+val appVerName = releaseProperty("appVersionName", "oss-179")
 extra["appVerName"] = appVerName
 
 /*
@@ -93,10 +99,10 @@ extra["appVerName"] = appVerName
  * DO NOT REMOVE THESE LINES
 */
 
-val configVerCode = 95
+val configVerCode = releaseProperty("configVersion", "95").toInt()
 extra["configVerCode"] = configVerCode
 
-val minBackupVerCode = 65
+val minBackupVerCode = releaseProperty("minBackupVersion", "65").toInt()
 extra["minBackupVerCode"] = minBackupVerCode
 
 val appPackageName = "org.frknkrc44.hma_oss"

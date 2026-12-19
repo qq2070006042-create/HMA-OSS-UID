@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.frknkrc44.hma_oss.BuildConfig
+import org.frknkrc44.hma_oss.R
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -28,7 +29,7 @@ class UidFilterActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "UID 过滤（实验）"
+        title = getString(R.string.uid_filter_activity_title)
         val dp = resources.displayMetrics.density
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -39,24 +40,22 @@ class UidFilterActivity : AppCompatActivity() {
             setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
             box.addView(this, ViewGroup.LayoutParams(-1, -2))
         }
-        text("UID 过滤 · v3.1 开机恢复修复", 24f)
-        text("按每个应用的 HMA 隐藏规则过滤 UID 查询。仅处理 HMA 作用名单中的普通应用，系统应用、管理器和框架标记为已获 Root 授权的应用保持原状。")
-        text("UID 过滤默认开启，更新和重启后会恢复已保存的开关状态。切换会结束已参与过滤的应用，请重新打开它们。手动关闭后新进程恢复原状，无需整机重启。更新后端后需重启手机一次。")
-        state = text("正在读取后端状态…")
-        toggle = MaterialSwitch(this).apply { text = "启用 UID 过滤"; box.addView(this) }
+        text(getString(R.string.uid_filter_activity_header), 24f)
+        text(getString(R.string.uid_filter_activity_description))
+        text(getString(R.string.uid_filter_activity_behavior))
+        state = text(getString(R.string.uid_filter_activity_loading))
+        toggle = MaterialSwitch(this).apply { text = getString(R.string.uid_filter_activity_toggle); box.addView(this) }
         install = MaterialButton(this).apply {
-            text = "安装／更新集成后端（需要 Root）"
+            text = getString(R.string.uid_filter_activity_install)
             box.addView(this)
             setOnClickListener { installBackend() }
         }
         MaterialButton(this).apply {
-            text = "刷新状态"; box.addView(this)
+            text = getString(R.string.uid_filter_activity_refresh); box.addView(this)
             setOnClickListener { refresh() }
         }
-        text("系统策略不匹配或规则容量不足时，该应用保持原策略，UID 过滤跳过。READY 表示规则已生成；实际装载结果可由 Root 日志中的 HMA-UID 查看。v3 保留 TRACE 兼容，并新增对 getpriority(PRIO_USER) 范围内自建通知监听器的兼容，处理真实描述符、通知收发和等待；更宽的规则保持内核原结果。")
-        text("该兼容层仍有可探测边界：虚拟安装的通知策略不会增加目标进程的内核过滤器计数，其容量与转发耗时也可能不同；更深入的探测仍可能发现差异。")
-        text("应用使用同步过滤规则或任务跟踪失效时，该会话会暂停 UID 过滤，以保持应用正常运行；重新启动该应用可恢复。日志中的 filtering paused 表示已暂停。")
-        MaterialButton(this).apply { text = "返回"; box.addView(this); setOnClickListener { finish() } }
+        text(getString(R.string.uid_filter_activity_details))
+        MaterialButton(this).apply { text = getString(R.string.uid_filter_activity_back); box.addView(this); setOnClickListener { finish() } }
         val scroll = android.widget.ScrollView(this).apply { addView(box) }
         setContentView(scroll)
         toggle.setOnCheckedChangeListener { _, enabled -> if (!updating) change(enabled) }
@@ -70,10 +69,17 @@ class UidFilterActivity : AppCompatActivity() {
         if (available) {
             ConfigManager.init()
             toggle.isChecked = ConfigManager.uidFilterEnabled
-            state.text = "后端：${ServiceClient.serviceVersionName}\n规则状态：${ServiceClient.uidFilterStatus}\nWAITING_BOOT 表示等待系统开机完成；RETRYING 表示后台正在重试。"
+            state.text = getString(
+                R.string.uid_filter_activity_backend_status,
+                ServiceClient.serviceVersionName,
+                ServiceClient.uidFilterStatus,
+            )
         } else {
             toggle.isChecked = false
-            state.text = "需要与此 APK 配套的集成后端。安装后重启一次，再打开本页。当前后端：${ServiceClient.serviceVersionName ?: "未连接"}"
+            state.text = getString(
+                R.string.uid_filter_activity_backend_missing,
+                ServiceClient.serviceVersionName ?: getString(R.string.service_not_connected),
+            )
         }
         updating = false
     }
@@ -98,13 +104,15 @@ class UidFilterActivity : AppCompatActivity() {
                 }
             }
             refresh()
-            state.text = outcome.getOrElse { "操作未完成：${it.message}" }
+            state.text = outcome.getOrElse {
+                getString(R.string.uid_filter_activity_not_finished, it.message.orEmpty())
+            }
         }
     }
 
     private fun installBackend() {
         install.isEnabled = false
-        state.text = "正在更新后端；请在 Root 管理器中授权…"
+        state.text = getString(R.string.uid_filter_activity_update_in_progress)
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -133,7 +141,9 @@ class UidFilterActivity : AppCompatActivity() {
                 }
             }
             install.isEnabled = true
-            state.text = result.getOrElse { "更新未完成：${it.message}" }
+            state.text = result.getOrElse {
+                getString(R.string.uid_filter_activity_update_not_finished, it.message.orEmpty())
+            }
         }
     }
 }

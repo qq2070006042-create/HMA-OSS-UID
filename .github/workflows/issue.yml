@@ -1,8 +1,14 @@
 name: Issue check
 
 on:
+  issues:
+    types: [opened, edited, labeled]
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
-  workflow_dispatch:
+
+permissions:
+  issues: write
 
 jobs:
   build:
@@ -21,9 +27,9 @@ jobs:
             state: 'open'
           });
           let data = response['data'];
-          data.forEach(function(issue){
+          for (const issue of data) {
             var title = issue['title'];
-            var body = issue['body'];
+            var body = issue['body'] || '';
             var labels = issue['labels'];
             var spam = false;
             var invalid = false;
@@ -39,7 +45,7 @@ jobs:
             }
             if(spam){
                 var id = issue['number'];
-                github.rest.issues.addLabels({
+                await github.rest.issues.addLabels({
                     owner: context.repo.owner,
                     repo: context.repo.repo,
                     issue_number: id,
@@ -48,14 +54,14 @@ jobs:
             }
             if(invalid){
                 var id = issue['number'];
-                github.rest.issues.addLabels({
+                await github.rest.issues.addLabels({
                     owner: context.repo.owner,
                     repo: context.repo.repo,
                     issue_number: id,
                     labels: ["invalid"]
                 });
             }  
-          });
+          }
     - name: Close spam and invalid
       if: github.event_name == 'issues'
       uses: actions/github-script@v9
@@ -69,7 +75,7 @@ jobs:
           });
           let data = response['data'];
           
-          data.forEach(function(issue){
+          for (const issue of data) {
             var labels = issue['labels'];
             var close = false;
             var lock = false;
@@ -87,21 +93,21 @@ jobs:
             }
             if(close){
                 var id = issue['number'];
-                github.rest.issues.createComment({
+                await github.rest.issues.createComment({
                     owner: context.repo.owner,
                     repo: context.repo.repo,
                     issue_number: id,
                     body: 'This issue has been marked as **spam** or **invalid**. For feedback please **follow the rules in the report form**, then open a new issue.'
                 });
                 if(rmbug){
-                  github.rest.issues.removeLabel({
+                  await github.rest.issues.removeLabel({
                       owner: context.repo.owner,
                       repo: context.repo.repo,
                       issue_number: id,
                       name: 'bug'
                   });
                 }
-                github.rest.issues.update({
+                await github.rest.issues.update({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: id,
@@ -110,16 +116,16 @@ jobs:
             }
             if(lock){
                 var lid = issue['number'];
-                github.rest.issues.lock({
+                await github.rest.issues.lock({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
-                  issue_number: id,
+                  issue_number: lid,
                   lock_reason: "spam"
                 });
             }                
-          });
+          }
     - name: Close stale
-      if: github.event_name != 'issues'
+      if: github.event_name == 'schedule'
       uses: actions/stale@v11
       with:
         days-before-stale: 14

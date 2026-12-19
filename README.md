@@ -9,7 +9,7 @@
 - 集成 FuseHide 零宽路径修复：通过 Zygisk 注入 MediaProvider，修复 `Android/data`、`Android/obb` 的 Unicode 零宽字符绕过；不依赖 LSPosed，对 MediaProvider 的所有 FUSE 请求生效。
 - 提供完整刷入包、管理器、配置迁移和恢复入口。
 
-上游基线：HMA-OSS future `f153f1c`（含 `oss-179`）  
+上游基线：HMA-OSS future `cffe9e36`（含 `oss-179`）
 版本标识：`oss-179`
 
 ## 使用

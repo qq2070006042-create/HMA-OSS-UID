@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import time
+import os
 
 source = Path(__file__).resolve().parents[2]
 base = source.parent / 'evidence' / ('installer-fixture-' + str(time.time_ns()))
@@ -10,6 +11,14 @@ module = base / 'module'
 (module / 'zygisk').mkdir(parents=True)
 payload = base / 'payload-root'
 (payload / 'payload/zygisk').mkdir(parents=True)
+fakebin = base / 'fakebin'
+fakebin.mkdir()
+(fakebin / 'id').write_text('#!/bin/sh\n[ "$1" = "-u" ] && { echo 0; exit 0; }\nexec /usr/bin/id "$@"\n', encoding='utf-8')
+for command in ('chown', 'chcon'):
+    (fakebin / command).write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+for command in fakebin.iterdir():
+    command.chmod(0o755)
+test_env = dict(os.environ, PATH=str(fakebin) + os.pathsep + os.environ.get('PATH', ''))
 old = {'module.prop': b'id=hma_oss_zygisk\nversion=original\n', 'classes.dex': b'original-dex', 'zygisk/arm64-v8a.so': b'original-loader'}
 new = {'module.prop': b'id=hma_oss_zygisk\nversion=test\n', 'classes.dex': b'new-dex', 'zygisk/arm64-v8a.so': b'new-loader'}
 for name in old:
@@ -22,16 +31,16 @@ for name in ['install-backend.sh', 'restore-backend.sh']:
     text = text.replace('/data/adb/hma_uid_backups', str(base / 'backups'))
     text = text.replace('/data/misc/hide_my_applist_*', str(base / 'configs/hide_my_applist_*'))
     (payload / name).write_text(text, encoding='utf-8')
-    subprocess.run(['sh', '-n', str(payload / name)], check=True)
-result = subprocess.run(['sh', str(payload / 'install-backend.sh'), str(payload)], text=True, capture_output=True, check=True)
+    subprocess.run(['sh', '-n', str(payload / name)], check=True, env=test_env)
+result = subprocess.run(['sh', str(payload / 'install-backend.sh'), str(payload)], capture_output=True, check=True, env=test_env)
 backup = next((base / 'backups').iterdir())
 assert all((module / name).read_bytes() == value for name, value in new.items())
 assert all((backup / name).read_bytes() == value for name, value in old.items())
-restore = subprocess.run(['sh', str(payload / 'restore-backend.sh'), str(backup)], text=True, capture_output=True, check=True)
+restore = subprocess.run(['sh', str(payload / 'restore-backend.sh'), str(backup)], capture_output=True, check=True, env=test_env)
 assert all((module / name).read_bytes() == value for name, value in old.items())
 # A pending systemless update must leave the current files unchanged.
 (base / 'pending').mkdir()
-pending = subprocess.run(['sh', str(payload / 'install-backend.sh'), str(payload)], text=True, capture_output=True)
+pending = subprocess.run(['sh', str(payload / 'install-backend.sh'), str(payload)], capture_output=True, env=test_env)
 assert pending.returncode != 0
 assert all((module / name).read_bytes() == value for name, value in old.items())
 print('PASS installer: backup / atomic file replacement / restore / pending-update refusal')

@@ -2,6 +2,13 @@
 
 基准提交与增强版本见 `publication/UPSTREAM.json`。以下命令在仓库根目录运行；Windows 使用 `gradlew.bat`，Linux/macOS 使用 `./gradlew`。
 
+版本号与模块发布标识统一维护在 `publication/version.properties`；不要在脚本或模块模板中单独改版本号。
+
+GitHub Actions 分为两条路径：
+
+- `ci.yml`：Pull Request、`main` 推送和手动触发，使用临时签名，只产出验证 Artifact。
+- `release.yml`：推送 `oss-*` 标签或手动指定已有标签，读取仓库 Secrets 的正式签名并发布 Release。
+
 获取子模块：
 
 ```sh
@@ -34,7 +41,7 @@ keytool -exportcert -keystore /path/to/local-signing.jks -alias YOUR_ALIAS -file
 使用实际 APK 输出路径打包：
 
 ```sh
-python publication/package_module.py --manager app/build/outputs/apk/release/HMA-OSS-HMA-OSS-future-cffe9e36-UID-5.0-release.apk --backend zygote/build/outputs/apk/release/zygote-release.apk --native uid-native/build/arm64-v8a.so --fusehide fusehide-native/build/arm64-v8a/libfusehide.so --fusehide-bridge fusehide-native/build/arm64-v8a/libfusehide_zygisk.so --helper publication/manager-migration/dex/classes.dex --certificate release-input/manager-cert.der --output publication-output/HMA-OSS-future-cffe9e36-UID-5.0.zip
+python publication/package_module.py --manager app/build/outputs/apk/release/HMA-OSS-oss-179-release.apk --backend zygote/build/outputs/apk/release/zygote-release.apk --native uid-native/build/arm64-v8a.so --fusehide fusehide-native/build/arm64-v8a/libfusehide.so --fusehide-bridge fusehide-native/build/arm64-v8a/libfusehide_zygisk.so --helper publication/manager-migration/dex/classes.dex --certificate release-input/manager-cert.der --output publication-output/HMA-OSS-future-cffe9e36-UID-5.0.zip
 ```
 
 manager 与 backend 使用同一签名，backend 构建时生成的 Magic.java 记录该公开证书。打包入口核对 manager 内嵌 payload 与外部 DEX、SO 的一致性，生成安装器实际读取的资源校验表。签名验收使用 SDK 的 `apksigner verify --verbose --print-certs` 分别核对两个 APK。

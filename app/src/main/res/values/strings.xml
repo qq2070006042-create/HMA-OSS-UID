@@ -16,6 +16,22 @@
     <string name="uid_filter_fail_waiting_boot">Cannot enable UID filtering: system boot is still completing</string>
     <string name="uid_filter_fail_unavailable">Cannot enable UID filtering: backend unavailable or publish failed</string>
     <string name="uid_filter_default_global_off_hint">Saved default preference; enable global UID filtering in Settings to take effect</string>
+    <string name="uid_filter_activity_title">UID filtering (experimental)</string>
+    <string name="uid_filter_activity_header">UID filtering · v3 boot recovery</string>
+    <string name="uid_filter_activity_description">Filters UID queries according to each app\'s HMA hiding rules. Only ordinary apps in the HMA scope are handled; system apps, the manager and root framework processes keep their original behavior.</string>
+    <string name="uid_filter_activity_behavior">UID filtering is enabled by default and restored after updates and reboot. Toggling it stops affected apps; reopen them to apply the change. Disabling it restores the original behavior for new processes. Updating the backend requires one reboot.</string>
+    <string name="uid_filter_activity_loading">Reading backend status…</string>
+    <string name="uid_filter_activity_toggle">Enable UID filtering</string>
+    <string name="uid_filter_activity_install">Install/update integrated backend (Root required)</string>
+    <string name="uid_filter_activity_refresh">Refresh status</string>
+    <string name="uid_filter_activity_details">If the system policy or rule capacity is incompatible, the original policy is kept and UID filtering is skipped. READY means rules were generated; the actual load result is available in Root logs under HMA-UID.</string>
+    <string name="uid_filter_activity_backend_status">Backend: %1$s\nPolicy status: %2$s\nWAITING_BOOT means the system is still starting; RETRYING means the background publisher is retrying.</string>
+    <string name="uid_filter_activity_backend_missing">This APK requires its matching integrated backend. Install it, reboot once and reopen this page. Current backend: %1$s</string>
+    <string name="uid_filter_activity_update_in_progress">Updating backend; approve the Root request…</string>
+    <string name="uid_filter_activity_not_finished">Operation did not finish: %1$s</string>
+    <string name="uid_filter_activity_update_not_finished">Update did not finish: %1$s</string>
+    <string name="uid_filter_activity_back">Back</string>
+    <string name="service_not_connected">not connected</string>
     <string name="app_name" translatable="false">HMA-OSS UID</string>
 
     <string name="title_home">Home</string>

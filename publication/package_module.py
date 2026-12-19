@@ -6,6 +6,18 @@ import io
 import zipfile
 
 root=Path(__file__).resolve().parent.parent
+
+def load_properties(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for raw in path.read_text(encoding='utf-8').splitlines():
+        line = raw.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        values[key.strip()] = value.strip()
+    return values
+
+version = load_properties(root / 'publication/version.properties')
 p=argparse.ArgumentParser()
 for name in ('manager','backend','native','helper','certificate','output'):
     p.add_argument('--'+name,required=True,type=Path)
@@ -20,6 +32,15 @@ with zipfile.ZipFile(a.manager) as z:
         if payload.read('payload/lib/arm64-v8a/libfusehide.so')!=a.fusehide.read_bytes():raise SystemExit('Manager/FuseHide runtime mismatch')
         if payload.read('payload/lib/arm64-v8a/libfusehide_zygisk.so')!=a.fusehide_bridge.read_bytes():raise SystemExit('Manager/FuseHide bridge mismatch')
         metadata=payload.read('payload/module.prop')
+        metadata_lines = {
+            line.split('=', 1)[0]: line.split('=', 1)[1]
+            for line in metadata.decode('utf-8').splitlines()
+            if '=' in line
+        }
+        for key, fallback in (('name', 'HMA-OSS-UID'), ('version', 'oss-179'), ('versionCode', '7304673')):
+            expected = version.get({'name': 'moduleName', 'version': 'appVersionName', 'versionCode': 'appVersionCode'}[key], fallback)
+            if metadata_lines.get(key) != expected:
+                raise SystemExit(f'module.prop {key} mismatch: {metadata_lines.get(key)!r} != {expected!r}')
 template=root/'publication/module-template'
 files={f.relative_to(template).as_posix():f.read_bytes() for f in template.rglob('*') if f.is_file()}
 files.update({'classes.dex':backend,'manager.apk':a.manager.read_bytes(),'zygisk/arm64-v8a.so':a.native.read_bytes(),

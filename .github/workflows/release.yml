@@ -1,0 +1,23 @@
+name: HMA-OSS-UID Release
+
+on:
+  push:
+    tags:
+      - 'oss-*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-uid-reusable.yml
+    with:
+      publish_release: true
+      checkout_ref: ${{ inputs.tag || github.ref_name }}
+    secrets: inherit

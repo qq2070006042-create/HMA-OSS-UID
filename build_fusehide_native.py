@@ -17,7 +17,19 @@ if not toolchain.is_file():
 build_root = root / "fusehide-native/build"
 cmake_build = build_root / "cmake-arm64-v8a"
 out_dir = build_root / "arm64-v8a"
-cmake = os.environ.get("CMAKE", "cmake")
+cmake = os.environ.get("CMAKE")
+if not cmake:
+    sdk_root = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME")
+    if sdk_root:
+        candidates = sorted(Path(sdk_root).glob("cmake/*/bin/cmake.exe"))
+        if candidates:
+            cmake = str(candidates[-1])
+cmake = cmake or "cmake"
+
+generator = os.environ.get("CMAKE_GENERATOR")
+if not generator and os.name == "nt":
+    generator = "Ninja"
+ninja = Path(cmake).with_name("ninja.exe")
 
 subprocess.run(
     [
@@ -29,7 +41,8 @@ subprocess.run(
         "-DANDROID_ABI=arm64-v8a",
         "-DANDROID_PLATFORM=android-29",
         "-DANDROID_STL=c++_static",
-    ],
+    ] + (["-G", generator] if generator else []) +
+    (["-DCMAKE_MAKE_PROGRAM=" + str(ninja)] if generator == "Ninja" and ninja.is_file() else []),
     check=True,
 )
 subprocess.run(

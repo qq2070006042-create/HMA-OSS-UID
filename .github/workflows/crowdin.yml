@@ -2,7 +2,11 @@ name: Crowdin Action
 
 on:
   workflow_dispatch:
-  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
   synchronize-with-crowdin:

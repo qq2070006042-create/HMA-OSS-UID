@@ -1,0 +1,22 @@
+name: HMA-OSS-UID CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uid-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-uid-reusable.yml
+    with:
+      publish_release: false
+      checkout_ref: ${{ github.sha }}
+    secrets: inherit
